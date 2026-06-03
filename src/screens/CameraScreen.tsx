@@ -8,6 +8,7 @@ import {
   Image,
   ActivityIndicator,
   ScrollView,
+  Alert,
 } from 'react-native';
 
 import {
@@ -15,13 +16,17 @@ import {
   useCameraPermissions,
 } from 'expo-camera';
 
+import * as ImagePicker from 'expo-image-picker';
+
+type Photo = { uri: string };
+
 export default function CameraScreen() {
   const [permission, requestPermission] = useCameraPermissions();
-  const [facing, setFacing] = useState<'back' | 'front'>('back'); // ← novo estado
+  const [facing, setFacing] = useState<'back' | 'front'>('back');
 
   const cameraRef = useRef<any>(null);
 
-  const [photo, setPhoto] = useState<any>(null);
+  const [photo, setPhoto] = useState<Photo | null>(null);
   const [loading, setLoading] = useState(false);
   const [analysis, setAnalysis] = useState<string | null>(null);
 
@@ -39,7 +44,7 @@ export default function CameraScreen() {
         quality: 0.7,
         base64: false,
       });
-      setPhoto(result);
+      setPhoto({ uri: result.uri });
       setAnalysis(null);
     } catch (error) {
       console.log('Erro ao tirar foto:', error);
@@ -48,12 +53,34 @@ export default function CameraScreen() {
     }
   };
 
+  const pickFromGallery = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert(
+        'Permissão necessária',
+        'Permita o acesso à galeria para selecionar uma imagem.',
+      );
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: false,
+      quality: 0.7,
+    });
+
+    if (!result.canceled && result.assets.length > 0) {
+      setPhoto({ uri: result.assets[0].uri });
+      setAnalysis(null);
+    }
+  };
+
   const retakePicture = () => {
     setPhoto(null);
     setAnalysis(null);
   };
 
-  const toggleFacing = () => { // ← nova função
+  const toggleFacing = () => {
     setFacing(prev => (prev === 'back' ? 'front' : 'back'));
   };
 
@@ -75,11 +102,13 @@ export default function CameraScreen() {
           method: 'POST',
           body: formData,
           headers: { 'Content-Type': 'multipart/form-data' },
-        }
+        },
       );
 
       const data = await response.json();
-      setAnalysis(data.success ? data.analysis : 'Erro ao obter análise. Tente novamente.');
+      setAnalysis(
+        data.success ? data.analysis : 'Erro ao obter análise. Tente novamente.',
+      );
     } catch (error) {
       console.log('Erro no upload:', error);
       setAnalysis('Erro de conexão. Verifique o servidor.');
@@ -123,7 +152,11 @@ export default function CameraScreen() {
           >
             <Text style={styles.buttonText}>Tirar novamente</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.button} onPress={uploadPicture} disabled={loading}>
+          <TouchableOpacity
+            style={styles.button}
+            onPress={uploadPicture}
+            disabled={loading}
+          >
             {loading ? (
               <ActivityIndicator color="#fff" />
             ) : (
@@ -135,7 +168,6 @@ export default function CameraScreen() {
     );
   }
 
-  // Tela da câmera ← facing e botão de inverter adicionados aqui
   return (
     <View style={styles.container}>
       <CameraView
@@ -145,12 +177,12 @@ export default function CameraScreen() {
       />
 
       <View style={styles.overlay}>
-        {/* Botão de inverter câmera */}
-        <TouchableOpacity style={styles.flipButton} onPress={toggleFacing}>
-          <Text style={styles.flipText}>⟳</Text>
+        {/* Gallery picker button */}
+        <TouchableOpacity style={styles.galleryButton} onPress={pickFromGallery}>
+          <Text style={styles.galleryText}>🖼</Text>
         </TouchableOpacity>
 
-        {/* Botão de captura */}
+        {/* Capture button */}
         <TouchableOpacity
           style={styles.captureButton}
           onPress={takePicture}
@@ -161,6 +193,11 @@ export default function CameraScreen() {
           ) : (
             <View style={styles.captureInner} />
           )}
+        </TouchableOpacity>
+
+        {/* Flip camera button */}
+        <TouchableOpacity style={styles.flipButton} onPress={toggleFacing}>
+          <Text style={styles.flipText}>⟳</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -186,7 +223,23 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
 
-  flipButton: { // ← novo estilo
+  galleryButton: {
+    position: 'absolute',
+    bottom: 52,
+    left: 40,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  galleryText: {
+    fontSize: 26,
+  },
+
+  flipButton: {
     position: 'absolute',
     bottom: 52,
     right: 40,
@@ -198,7 +251,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
-  flipText: { // ← novo estilo
+  flipText: {
     color: '#fff',
     fontSize: 26,
   },

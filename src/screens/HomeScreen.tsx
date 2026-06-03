@@ -67,13 +67,6 @@ export default function HomeScreen({ navigation }: any) {
         </TouchableOpacity>
 
       </View>
-
-      <TouchableOpacity style={styles.button}>
-        <Text style={styles.buttonText}>
-          Começar
-        </Text>
-      </TouchableOpacity>
-
     </SafeAreaView>
   );
 }
